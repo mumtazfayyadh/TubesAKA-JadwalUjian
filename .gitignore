@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Editor & sistem operasi
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# File sementara Word/Excel yang sedang terbuka
+~$*
