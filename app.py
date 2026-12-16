@@ -5,11 +5,13 @@ import sys
 import time
 from pathlib import Path
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
-N_MAKS = 10_000                      
-sys.setrecursionlimit(N_MAKS + 1_000)  
+N_MAKS = 10_000
+sys.setrecursionlimit(N_MAKS + 1_000)
+WARNA = {"Iteratif": "#1F4A3A", "Rekursif": "#9A6F33"}
 PATH_DATASET = Path(__file__).parent / "StudentsPerformance.csv"
 
 def faktorial_iteratif(n: int) -> int:
@@ -61,6 +63,7 @@ def uji_satu_n(n: int, nama_algoritma: list[str], ulang: int) -> dict:
         baris["Hasil sama"] = "Ya" if hasil["Iteratif"] == hasil["Rekursif"] else "Tidak"
     return baris
 
+
 def susun_tabel(daftar_baris: list[dict]) -> pd.DataFrame:
     tabel = pd.DataFrame(daftar_baris)
     if {"Iteratif (ms)", "Rekursif (ms)"} <= set(tabel.columns):
@@ -69,6 +72,7 @@ def susun_tabel(daftar_baris: list[dict]) -> pd.DataFrame:
 
 def ribuan(x: float, desimal: int = 0) -> str:
     return f"{x:,.{desimal}f}".replace(",", "_").replace(".", ",").replace("_", ".")
+
 
 @st.cache_data
 def muat_dataset(sumber) -> pd.DataFrame:
@@ -86,7 +90,7 @@ else:
     df = muat_dataset(unggah)
 
 jumlah_baris = len(df)
-n_dataset = sum(k.lower().endswith(" score") for k in df.columns) 
+n_dataset = sum(k.lower().endswith(" score") for k in df.columns)  # 3 mata ujian
 
 st.title("Uji running time faktorial iteratif vs rekursif")
 st.write("Aplikasi ini menghitung banyaknya kemungkinan susunan jadwal ujian untuk n mata kuliah dalam "
@@ -137,9 +141,50 @@ if jalan:
 
 if "hasil_df" in st.session_state:
     hasil_df = st.session_state["hasil_df"]
+    ulang_hasil = st.session_state["ulang"]
     kolom_waktu = [k for k in hasil_df.columns if k.endswith("(ms)")]
+    terakhir = hasil_df.iloc[-1]
+
+    kolom = st.columns(4)
+    kolom[0].metric("n terbesar diuji", ribuan(terakhir["n"]),
+                    help=f"n! memiliki {ribuan(terakhir['Jumlah digit n!'])} digit")
+    for i, k in enumerate(kolom_waktu, start=1):
+        nama = k.replace(" (ms)", "")
+        teks = "melebihi batas rekursi" if pd.isna(terakhir[k]) else f"{ribuan(terakhir[k], 3)} ms"
+        kolom[i].metric(f"{nama} pada n terbesar", teks, help=f"median dari {ulang_hasil}× pengulangan")
+    if "Rekursif / Iteratif" in hasil_df:
+        kolom[3].metric("Median rasio waktu", f"{ribuan(hasil_df['Rekursif / Iteratif'].median(), 2)}×",
+                        help="rekursif dibanding iteratif")
+
+    st.subheader("Grafik running time")
+    st.caption("Sumbu X: ukuran masukan n · Sumbu Y: median waktu eksekusi (ms).")
+    panjang = (hasil_df.melt(id_vars="n", value_vars=kolom_waktu, var_name="Algoritma", value_name="ms")
+               .dropna())
+    panjang["Algoritma"] = panjang["Algoritma"].str.replace(" (ms)", "", regex=False)
+    dipakai = [a for a in WARNA if a in set(panjang["Algoritma"])]
+    grafik = (
+        alt.Chart(panjang)
+        .mark_line(strokeWidth=3, point=alt.OverlayMarkDef(size=45, filled=True))
+        .encode(
+            x=alt.X("n:Q", title="Ukuran masukan n"),
+            y=alt.Y("ms:Q", title="Running time (ms)"),
+            color=alt.Color("Algoritma:N",
+                            scale=alt.Scale(domain=dipakai, range=[WARNA[a] for a in dipakai]),
+                            legend=alt.Legend(orient="top", title=None, symbolType="circle")),
+            tooltip=[alt.Tooltip("Algoritma:N"), alt.Tooltip("n:Q", title="n"),
+                     alt.Tooltip("ms:Q", title="Waktu (ms)", format=".6f")],
+        )
+        .properties(height=400)
+        .configure_axis(gridColor="#EEF1ED", domain=False, tickColor="#E2E6E1",
+                        labelColor="#5E6A64", titleColor="#5E6A64", titleFontWeight=500,
+                        labelFontSize=12, titleFontSize=12)
+        .configure_legend(labelColor="#17201C", labelFontSize=13)
+        .configure_view(strokeWidth=0)
+    )
+    st.altair_chart(grafik)
 
     st.subheader("Tabel perbandingan")
+    st.caption("Hasil pengukuran nyata di perangkat ini; angka akan sedikit berbeda di setiap eksekusi.")
     konfigurasi = {k: st.column_config.NumberColumn(k, format="%.6f") for k in kolom_waktu}
     konfigurasi["Rekursif / Iteratif"] = st.column_config.NumberColumn("Rekursif / Iteratif", format="%.2f×")
     st.dataframe(hasil_df, hide_index=True, column_config=konfigurasi)
