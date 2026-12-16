@@ -44,9 +44,3 @@ Butuh Python 3.10 atau lebih baru.
 py -m pip install -r requirements.txt
 py -m streamlit run app.py
 ```
-
-Aplikasi terbuka di `http://localhost:8501`.
-
-## Metode pengukuran
-
-`time.perf_counter_ns()`, 1 kali pemanasan, median dari beberapa pengulangan per n (default 10), *garbage collector* dinonaktifkan selama pengukuran. Batas rekursi Python dinaikkan menjadi 11.000 agar rekursi sampai n = 10.000 dapat diuji. Angka *running time* bergantung pada perangkat dan akan sedikit berbeda di setiap eksekusi.
